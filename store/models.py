@@ -1,3 +1,4 @@
+import os
 import time
 import uuid
 from decimal import Decimal
@@ -6,22 +7,12 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils.text import slugify
 
+from core.utils.optimize_image import optimize_product_image
 
-class SizeVariant(models.Model):
-    product = models.ForeignKey(
-        "Product", related_name="size_variants", on_delete=models.CASCADE
-    )
-    stock = models.PositiveIntegerField(default=1)
-    size = models.CharField(max_length=50, default="Free Size")
-    price = models.DecimalField(
-        max_digits=10, decimal_places=2, default=Decimal("99999999.00")
-    )
 
-    class Meta:
-        unique_together = ("product", "size")
-
-    def __str__(self) -> str:
-        return f"{self.size} - ${self.price}"
+def product_image_upload_path(instance, filename):
+    # Access the slug via the ForeignKey relation (instance.product.slug)
+    return os.path.join("product_images", instance.product.slug, filename)
 
 
 class Product(models.Model):
@@ -44,6 +35,9 @@ class Product(models.Model):
         if not self.slug:
             self.slug = self.slugify_name(self.name)
 
+        if self.image and not self.image._commited:
+            self.image = optimize_product_image(self.image)
+
         with transaction.atomic():
             super().save(*args, **kwargs)
             if is_new:
@@ -58,6 +52,29 @@ class Product(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+
+class ProductImages(models.Model):
+    product = models.ForeignKey("Product", related_name="images", on_delete=models.CASCADE)
+    image = models.ImageField(upload_to=product_image_upload_path, blank=True, null=True)
+
+
+class SizeVariant(models.Model):
+    product = models.ForeignKey(
+        "Product", related_name="size_variants", on_delete=models.CASCADE
+    )
+    stock = models.PositiveIntegerField(default=1)
+    size = models.CharField(max_length=50, default="Free Size")
+    price = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("99999999.00")
+    )
+
+    class Meta:
+        unique_together = ("product", "size")
+
+    def __str__(self) -> str:
+        return f"{self.size} - ${self.price}"
 
 
 class Order(models.Model):
@@ -171,43 +188,6 @@ class Review(models.Model):
     class Meta:
         unique_together = ("user", "product")
         ordering = ("-created_at",)
-
-
-class EventSaleBanner(models.Model):
-    title = models.CharField(max_length=200)
-    altText = models.CharField(max_length=300, blank=True)
-    imageUrl = models.ImageField(upload_to="event_banners/")
-    url = models.URLField(blank=True)
-    description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-    starts_at = models.DateTimeField()
-    ends_at = models.DateTimeField()
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ("-starts_at",)
-
-    def __str__(self) -> str:
-        return self.title
-
-
-
-
-class CarouselBanner(models.Model):
-    title = models.CharField(max_length=200)
-    altText = models.CharField(max_length=300, blank=True)
-    imageUrl = models.ImageField(upload_to="banners/")
-    url = models.URLField(blank=True)
-    is_active = models.BooleanField(default=True)
-    starts_at = models.DateTimeField()
-    ends_at = models.DateTimeField()
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ("-starts_at",)
-
-    def __str__(self) -> str:
-        return self.title
 
 
 class Category(models.Model):

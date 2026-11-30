@@ -28,12 +28,7 @@ load_dotenv(os.environ.get("DJANGO_ENV_FILE", BASE_DIR / ".env"))
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "insecure-development-only")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in {
-    "true",
-    "1",
-    "yes",
-    "on",
-}
+DEBUG = os.environ.get("DJANGO_DEBUG", "True")
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -41,9 +36,28 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+## Variables 
+GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID", "")
+RAZORPAY_KEY_ID=os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET=os.environ.get("RAZORPAY_KEY_SECRET", "")
+INSTAGRAM_ID=os.environ.get("INSTAGRAM_ID", "")
+INSTAGRAM_SECRET=os.environ.get("INSTAGRAM_SECRET", "")
+BREVO_API_KEY=os.environ.get("BREVO_API_KEY", "")
+BREVO_SENDER_EMAIL=os.environ.get("BREVO_SENDER_EMAIL", "")
+BREVO_SENDER_NAME=os.environ.get("BREVO_SENDER_NAME", "")
+GITHUB_CLIENT_ID=os.environ.get("GITHUB_CLIENT_ID", "")
+FACEBOOK_CLIENT_ID=os.environ.get("FACEBOOK_CLIENT_ID", "")
+ORACLE_CUSTOMER_KEY=os.environ.get("ORACLE_CUSTOMER_KEY", "")
+ORACLE_CUSTOMER_ACCESS=os.environ.get("ORACLE_CUSTOMER_ACCESS", "")
+INSTAGRAM_GRAPH_API_VERSION = os.environ.get(
+    "INSTAGRAM_GRAPH_API_VERSION", "v27.0"
+)
+# # Keep these False or commented out until you buy a domain and add SSL:
+# SECURE_SSL_REDIRECT = False
+# SESSION_COOKIE_SECURE = False
+# CSRF_COOKIE_SECURE = False
 
 # Application definition
-
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -54,6 +68,7 @@ INSTALLED_APPS = [
     "django_filters",
     "rest_framework",
     "rest_framework_simplejwt",
+    "django_cleanup.apps.CleanupConfig",
     "users",
     "store",
     "extras"
@@ -162,11 +177,6 @@ MAILERS = {
 
 AUTH_USER_MODEL = "users.User"
 
-INSTAGRAM_ACCESS_TOKEN = os.environ.get("INSTAGRAM_ACCESS_TOKEN", "")
-INSTAGRAM_ACCOUNT_ID = os.environ.get("INSTAGRAM_ACCOUNT_ID", "")
-INSTAGRAM_GRAPH_API_VERSION = os.environ.get(
-    "INSTAGRAM_GRAPH_API_VERSION", "v27.0"
-)
 
 # Django project settings.py
 SIMPLE_JWT = {
@@ -209,6 +219,39 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSlidingSerializer",
 }
 
+
+OCI_BASE_OPTIONS = {
+    "access_key": ORACLE_CUSTOMER_ACCESS, 
+    "secret_key": ORACLE_CUSTOMER_KEY,
+    "bucket_name": "mansion-india",
+    "region_name": "ap-hyderabad-1",
+    "endpoint_url": "https://axjfvljfemtx.compat.objectstorage.ap-hyderabad-1.oraclecloud.com",
+    "addressing_style": "path",
+    "custom_domain": "objectstorage.ap-hyderabad-1.oraclecloud.com/n/axjfvljfemtx/b/mansion-india/o",
+    "querystring_auth": False,
+}
+
+if not DEBUG:
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                **OCI_BASE_OPTIONS,
+                "file_overwrite": False,  # Appends random suffix if filename exists
+            },
+        },
+        "overwrite": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                **OCI_BASE_OPTIONS,
+                "file_overwrite": True,   # Replaces existing file at the exact path
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
@@ -231,16 +274,3 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
-
-
-## Variables 
-GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID", "")
-RAZORPAY_KEY_ID=os.environ.get("RAZORPAY_KEY_ID", "")
-RAZORPAY_KEY_SECRET=os.environ.get("RAZORPAY_KEY_SECRET", "")
-INSTAGRAM_ID=os.environ.get("INSTAGRAM_ID", "")
-INSTAGRAM_SECRET=os.environ.get("INSTAGRAM_SECRET", "")
-BREVO_API_KEY=os.environ.get("BREVO_API_KEY", "")
-BREVO_SENDER_EMAIL=os.environ.get("BREVO_SENDER_EMAIL", "")
-BREVO_SENDER_NAME=os.environ.get("BREVO_SENDER_NAME", "")
-GITHUB_CLIENT_ID=os.environ.get("GITHUB_CLIENT_ID", "")
-FACEBOOK_CLIENT_ID=os.environ.get("FACEBOOK_CLIENT_ID", "")

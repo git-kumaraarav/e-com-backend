@@ -1,5 +1,5 @@
 from django.contrib import admin
 
-from .models import InstagramPost
+from .models import CarouselBanner, EventSaleBanner, InstagramPost
 
-admin.register(InstagramPost)
+admin.site.register((InstagramPost, CarouselBanner, EventSaleBanner))

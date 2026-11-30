@@ -5,11 +5,15 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from store.views import (
+from extras.views import (
     CarouselBannerViewSet,
+    EventSaleBannerViewSet,
+    InstagramFeedSyncView,
+    InstagramFeedViewSet,
+)
+from store.views import (
     CartViewSet,
     CheckoutView,
-    EventSaleBannerViewSet,
     NewlyLaunched,
     OrderHistoryViewSet,
     ProductViewSet,
@@ -18,7 +22,6 @@ from store.views import (
     VerifyPaymentAPIView,
     WishListViewset,
 )
-from extras.views import InstagramFeedSyncView, InstagramFeedViewSet
 from users.views import (
     AddressListView,
     ForgetPasswordRequest,

@@ -1,6 +1,5 @@
 from django.db.models import Q, QuerySet
-from django.utils import timezone
-from rest_framework import generics, permissions, status, viewsets
+from rest_framework import generics, permissions, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,9 +7,7 @@ from rest_framework.views import APIView
 from core.utils.payment_verification import verify_payment
 
 from .models import (
-    CarouselBanner,
     Cart,
-    EventSaleBanner,
     Order,
     Product,
     SizeVariant,
@@ -21,10 +18,8 @@ from .permissions import (
     IsAdminOrReadOnly,
 )
 from .serializers import (
-    CarouselBannerSerializer,
     CartSerializer,
     CheckoutSerializer,
-    EventSaleBannerSerializer,
     OrderDetailSerializer,
     ProductSerializer,
     SizeVariantSerializer,
@@ -40,17 +35,6 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Product]:  # type: ignore
         queryset = Product.objects.all()
-        if not self.request.user.is_staff:
-            queryset = queryset.filter(is_active=True)
-        return queryset
-
-
-class CarouselBannerViewSet(viewsets.ModelViewSet):
-    serializer_class = CarouselBannerSerializer
-    permission_classes = (IsAdminOrReadOnly,)
-
-    def get_queryset(self) -> QuerySet[CarouselBanner]:  # type: ignore
-        queryset = CarouselBanner.objects.all()
         if not self.request.user.is_staff:
             queryset = queryset.filter(is_active=True)
         return queryset
@@ -74,18 +58,6 @@ class WishListViewset(viewsets.ModelViewSet):
 
     def get_queryset(self) -> QuerySet[WishList]:  # type: ignore
         return WishList.objects.filter(user=self.request.user).select_related("product")
-
-
-class EventSaleBannerViewSet(viewsets.ModelViewSet):
-    serializer_class = EventSaleBannerSerializer
-    permission_classes = (IsAdminOrReadOnly,)
-
-    def get_queryset(self) -> QuerySet[EventSaleBanner]:  # type: ignore
-        queryset = EventSaleBanner.objects.all()
-        if not self.request.user.is_staff:
-            now = timezone.now()
-            queryset = queryset.filter(is_active=True)
-        return queryset
 
 
 class SizeVariantViewSet(viewsets.ModelViewSet):
