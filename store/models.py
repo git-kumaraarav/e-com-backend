@@ -24,7 +24,6 @@ class Product(models.Model):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True, blank=True, null=True)
     description = models.TextField(blank=True)
-    image = models.ImageField(upload_to="products/", blank=True, null=True)
     attributes = models.JSONField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -34,10 +33,6 @@ class Product(models.Model):
         is_new = self.pk is None
         if not self.slug:
             self.slug = self.slugify_name(self.name)
-
-        if self.image and not self.image._commited:
-            self.image = optimize_product_image(self.image)
-
         with transaction.atomic():
             super().save(*args, **kwargs)
             if is_new:
@@ -54,10 +49,14 @@ class Product(models.Model):
         return self.name
 
 
-
-class ProductImages(models.Model):
+class ProductImage(models.Model):
     product = models.ForeignKey("Product", related_name="images", on_delete=models.CASCADE)
     image = models.ImageField(upload_to=product_image_upload_path, blank=True, null=True)
+
+    def save(self, *args, **kwargs) -> None:
+        if self.image and not self.image._committed:
+            self.image = optimize_product_image(self.image)
+        super().save(*args, **kwargs)
 
 
 class SizeVariant(models.Model):

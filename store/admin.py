@@ -5,6 +5,7 @@ from .models import (
     Order,
     OrderItem,
     Product,
+    ProductImage,
     Review,
     SizeVariant,
     WishList,
@@ -19,5 +20,6 @@ admin.site.register(
         Cart,
         Review,
         SizeVariant,
+        ProductImage,
     )
 )

@@ -1,6 +1,9 @@
+import tempfile
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
@@ -31,7 +34,7 @@ class InstagramFeedSyncApiTests(APITestCase):
     @patch("extras.views.fetch_instagram_posts")
     def test_sync_requires_staff_and_fetches_posts(self, mock_fetch: Mock) -> None:
         endpoint = reverse("instagram-feed-sync")
-        mock_fetch.return_value = 3
+        mock_fetch.return_value = 3, []
 
         self.assertEqual(self.client.post(endpoint).status_code, 401)
 
@@ -56,8 +59,8 @@ class InstagramFeedSyncApiTests(APITestCase):
 
 class InstagramSyncTests(TestCase):
     @override_settings(
-        INSTAGRAM_ACCESS_TOKEN="test-token",
-        INSTAGRAM_ACCOUNT_ID="17841400000000000",
+        INSTAGRAM_SECRET="test-token",
+        INSTAGRAM_ID="17841400000000000",
         INSTAGRAM_GRAPH_API_VERSION="v27.0",
     )
     @patch("extras.services.instagram.requests.get")
@@ -77,7 +80,7 @@ class InstagramSyncTests(TestCase):
         }
         mock_get.return_value = mock_response
 
-        saved = fetch_instagram_posts()
+        saved, _ = fetch_instagram_posts()
 
         self.assertEqual(saved, 1)
         self.assertEqual(
@@ -92,14 +95,14 @@ class InstagramSyncTests(TestCase):
                     "permalink,timestamp"
                 ),
                 "access_token": "test-token",
-                "limit": 12,
+                "limit": 20,
             },
             timeout=15,
         )
 
     @override_settings(
-        INSTAGRAM_ACCESS_TOKEN="test-token",
-        INSTAGRAM_ACCOUNT_ID="17841400000000000",
+        INSTAGRAM_SECRET="test-token",
+        INSTAGRAM_ID="17841400000000000",
         INSTAGRAM_GRAPH_API_VERSION="v27.0",
     )
     @patch("extras.services.instagram.requests.get")
@@ -119,10 +122,99 @@ class InstagramSyncTests(TestCase):
         }
         mock_get.return_value = mock_response
 
-        saved = fetch_instagram_posts()
+        saved, _ = fetch_instagram_posts()
 
         self.assertEqual(saved, 1)
         post = InstagramPost.objects.get(insta_id="video-1")
         self.assertEqual(
             post.media_url, "https://example.com/video-thumbnail.jpg"
         )
+
+    @override_settings(
+        INSTAGRAM_SECRET="test-token",
+        INSTAGRAM_ID="17841400000000000",
+        INSTAGRAM_GRAPH_API_VERSION="v27.0",
+    )
+    @patch("extras.services.instagram.requests.get")
+    def test_video_is_cached_on_server(self, mock_get: Mock) -> None:
+        api_response = Mock()
+        api_response.json.return_value = {
+            "data": [
+                {
+                    "id": "video-1",
+                    "media_type": "VIDEO",
+                    "media_url": "https://example.com/video.mp4",
+                    "thumbnail_url": "https://example.com/video.jpg",
+                    "permalink": "https://instagram.com/p/video-1/",
+                    "timestamp": "2026-01-01T12:00:00+0000",
+                }
+            ]
+        }
+        video_response = Mock()
+        video_response.iter_content.return_value = [b"cached video"]
+        mock_get.side_effect = [api_response, video_response]
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                saved, _ = fetch_instagram_posts()
+                post = InstagramPost.objects.get(insta_id="video-1")
+
+                self.assertEqual(saved, 1)
+                self.assertTrue(post.video.name)
+                with post.video.open("rb") as cached_video:
+                    self.assertEqual(cached_video.read(), b"cached video")
+
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertEqual(
+            mock_get.call_args_list[1].args,
+            ("https://example.com/video.mp4",),
+        )
+
+    @override_settings(
+        INSTAGRAM_SECRET="test-token",
+        INSTAGRAM_ID="17841400000000000",
+        INSTAGRAM_GRAPH_API_VERSION="v27.0",
+    )
+    @patch("extras.services.instagram.requests.get")
+    def test_sync_keeps_only_the_20_newest_posts(self, mock_get: Mock) -> None:
+        api_response = Mock()
+        api_response.json.return_value = {
+            "data": [
+                {
+                    "id": f"post-{day}",
+                    "media_type": "IMAGE",
+                    "media_url": f"https://example.com/{day}.jpg",
+                    "permalink": f"https://instagram.com/p/post-{day}/",
+                    "timestamp": f"2026-01-{day:02d}T12:00:00+0000",
+                }
+                for day in range(1, 22)
+            ]
+        }
+        mock_get.return_value = api_response
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                old_post = InstagramPost.objects.create(
+                    insta_id="old-video",
+                    media_type="VIDEO",
+                    media_url="https://example.com/old.mp4",
+                    permalink="https://instagram.com/p/old-video/",
+                    timestamp="2025-12-31T12:00:00+0000",
+                )
+                old_post.video.save("old-video.mp4", ContentFile(b"old video"))
+                old_video_name = old_post.video.name
+
+                saved, _ = fetch_instagram_posts(limit=30)
+
+                self.assertEqual(saved, 21)
+                self.assertEqual(InstagramPost.objects.count(), 20)
+                self.assertFalse(
+                    InstagramPost.objects.filter(insta_id="old-video").exists()
+                )
+                self.assertFalse(default_storage.exists(old_video_name))
+                self.assertFalse(
+                    InstagramPost.objects.filter(insta_id="post-1").exists()
+                )
+                self.assertTrue(
+                    InstagramPost.objects.filter(insta_id="post-21").exists()
+                )
+        self.assertEqual(mock_get.call_args.kwargs["params"]["limit"], 20)

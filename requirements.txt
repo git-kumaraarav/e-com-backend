@@ -8,6 +8,7 @@ google-auth==2.62.0
 django-rest-framework==0.1.0
 djangorestframework==3.18.3
 djangorestframework_simplejwt==5.5.1
+drf-spectacular==0.30.0
 gunicorn==23.0.0
 pillow==12.3.0
 pyotp==2.12.1

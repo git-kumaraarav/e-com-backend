@@ -4,9 +4,18 @@ from .models import CarouselBanner, EventSaleBanner, InstagramPost
 
 
 class InstagramPostSerializer(serializers.ModelSerializer):
+    saved_video = serializers.SerializerMethodField()
+
+    def get_saved_video(self, obj: InstagramPost) -> str | None:
+        if obj.video:
+            request = self.context.get("request")
+            return request.build_absolute_uri(obj.video.url) if request else obj.video.url
+        return None
+
     class Meta:
         model = InstagramPost
         fields = "__all__"
+
 
 
 class CarouselBannerSerializer(serializers.ModelSerializer):

@@ -5,21 +5,24 @@ from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.mixins import CreateModelMixin, ListModelMixin
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.tasks import send_otp_email_task
+from core.utils.api_responses import error_response
 from core.utils.otp_generator import get_email_totp
-from users.models import User
+from users.models import Address, User
 
 from .serializers import (
     AddressSerializer,
@@ -65,31 +68,51 @@ class OAuthView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
     serializer_class = OAuthSerializer
 
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="OAuthTokenResponse",
+                fields={
+                    "accessToken": serializers.CharField(),
+                    "refreshToken": serializers.CharField(),
+                    "expires_at": serializers.IntegerField(),
+                    "user": inline_serializer(
+                        name="OAuthUserPayload",
+                        fields={
+                            "id": serializers.IntegerField(),
+                            "email": serializers.EmailField(),
+                            "name": serializers.CharField(),
+                        },
+                    ),
+                },
+            )
+        }
+    )
     def post(self, request: Request) -> Response:
         serializer = self.get_serializer(data=request.data)
-        if not serializer.is_valid(raise_exception=False):
-            return Response(
-                {"error": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
-            )
+        serializer.is_valid(raise_exception=True)
 
         token = serializer.validated_data.get("token")
         provider = serializer.validated_data.get("provider")
 
         if provider != "google":
-            return Response(
-                {"error": "Unsupported provider"}, status=status.HTTP_400_BAD_REQUEST
+            return error_response(
+                "Unsupported provider",
+                code="unsupported_provider",
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         idinfo = OAuthProviders().verify_google_token(token)
         print("idinfo", idinfo)
         if not idinfo or not idinfo.get("email"):
-            return Response(
-                {"error": "Invalid Google Token"},
-                status=status.HTTP_400_BAD_REQUEST,
+            return error_response(
+                "Invalid Google Token",
+                code="invalid_token",
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         email = idinfo["email"]
-        user, created = User.objects.get_or_create(
+        user, _ = User.objects.get_or_create(
             email=email,
             defaults={"name": idinfo.get("name") or email},
         )
@@ -114,6 +137,14 @@ class VerifyEmailView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
     serializer_class = VerifyEmailSerializer
 
+    @extend_schema(
+        responses={
+            201: inline_serializer(
+                name="VerifyEmailResponse",
+                fields={"message": serializers.CharField()},
+            )
+        }
+    )
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -123,14 +154,18 @@ class VerifyEmailView(generics.GenericAPIView):
         cache_key = f"pending_signup_{email}"
         pending = cache.get(cache_key)
         if not pending:
-            return Response(
-                {"error": "Verification expired. Please sign up again."}, status=status.HTTP_400_BAD_REQUEST
+            return error_response(
+                "Verification expired. Please sign up again.",
+                code="verification_expired",
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         if pending["attempts"] >= 5:
             cache.delete(cache_key)
-            return Response(
-                {"error": "Too many failed attempts. Please sign up again."}, status=status.HTTP_429_TOO_MANY_REQUESTS
+            return error_response(
+                "Too many failed attempts. Please sign up again.",
+                code="too_many_attempts",
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
         totp = get_email_totp(email)
@@ -139,7 +174,11 @@ class VerifyEmailView(generics.GenericAPIView):
         if not totp.verify(entered_otp, valid_window=4):
             pending["attempts"] += 1
             cache.set(cache_key, pending, timeout=OTP_TTL_SECONDS + 60)
-            return Response({"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST)
+            return error_response(
+                "Invalid or expired OTP.",
+                code="invalid_otp",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
         # OTP verified -> now persist the actual User row in PostgreSQL
         user = User(
@@ -164,6 +203,14 @@ class ResendOTPView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
     serializer_class = ResendOTPSerializer
 
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="ResendOTPResponse",
+                fields={"message": serializers.CharField()},
+            )
+        }
+    )
     def post(self, request: Request) -> Response:
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -178,17 +225,19 @@ class ResendOTPView(generics.GenericAPIView):
             is_password_reset = True
 
         if not pending_otp_request:
-            return Response(
-                {"error": "No pending OTP request found for this email"},
-                status=status.HTTP_404_NOT_FOUND,
+            return error_response(
+                "No pending OTP request found for this email",
+                code="not_found",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
 
         now = timezone.now().timestamp()
         remaining_time = ceil(pending_otp_request.get("wait_time", 0) - now)
         if remaining_time > 0:
-            return Response(
-                {"error": f"Please wait {remaining_time} seconds before requesting a new OTP."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            return error_response(
+                f"Please wait {remaining_time} seconds before requesting a new OTP.",
+                code="too_many_requests",
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
         new_otp_code = get_email_totp(email).now()
@@ -219,6 +268,14 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = UserRegistrationSerializer
     permission_classes = (permissions.AllowAny,)
 
+    @extend_schema(
+        responses={
+            201: inline_serializer(
+                name="RegisterResponse",
+                fields={"message": serializers.CharField()},
+            )
+        }
+    )
     def create(self, request: Request, *args, **kwargs) -> Response:
 
         # validate incoming 
@@ -260,14 +317,29 @@ class LoginView(TokenObtainPairView):
     serializer_class = TokenObtainPairSerializer
     permission_classes = (permissions.AllowAny,)
 
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="LoginTokenResponse",
+                fields={
+                    "accessToken": serializers.CharField(),
+                    "refreshToken": serializers.CharField(),
+                    "expires_at": serializers.IntegerField(),
+                    "user": inline_serializer(
+                        name="LoginUserPayload",
+                        fields={
+                            "id": serializers.IntegerField(),
+                            "email": serializers.EmailField(),
+                            "name": serializers.CharField(),
+                        },
+                    ),
+                },
+            )
+        }
+    )
     def post(self, request: Request, *args, **kwargs) -> Response:
         serializer = self.get_serializer(data=request.data)
-        try:
-            serializer.is_valid(raise_exception=True)
-        except Exception:
-            return Response(
-                {"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED
-            )
+        serializer.is_valid(raise_exception=True)
 
         user = serializer.user
         refresh = RefreshToken.for_user(user)
@@ -285,18 +357,31 @@ class LoginView(TokenObtainPairView):
         )
 
 
+class TokenRefreshRequestSerializer(serializers.Serializer):
+    refreshToken = serializers.CharField()
+
+
 class TokenRefreshView(TokenObtainPairView):
-    serializer_class = TokenObtainPairSerializer
+    serializer_class = TokenRefreshRequestSerializer
     permission_classes = (AllowAny,)
 
-    def post(self, request: Request, *args, **kwargs) -> Response:
-        refresh_token = request.data.get("refreshToken")
-
-        if not refresh_token:
-            return Response(
-                {"error": "Refresh token is required"},
-                status=status.HTTP_400_BAD_REQUEST,
+    @extend_schema(
+        request=TokenRefreshRequestSerializer,
+        responses={
+            200: inline_serializer(
+                name="TokenRefreshResponse",
+                fields={
+                    "accessToken": serializers.CharField(),
+                    "refreshToken": serializers.CharField(),
+                    "expires_at": serializers.IntegerField(),
+                },
             )
+        },
+    )
+    def post(self, request: Request, *args, **kwargs) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        refresh_token = serializer.validated_data["refreshToken"]
 
         try:
             refresh = RefreshToken(refresh_token)
@@ -309,10 +394,11 @@ class TokenRefreshView(TokenObtainPairView):
             refresh_token = str(refresh_user_token)
             access_token = str(refresh_user_token.access_token)
             expires_at = refresh_user_token.access_token.payload.get("exp")
-        except Exception as e:
-            return Response(
-                {"error": f"Invalid refresh token {e}"},
-                status=status.HTTP_401_UNAUTHORIZED,
+        except (TokenError, User.DoesNotExist):
+            return error_response(
+                "Invalid refresh token",
+                code="invalid_token",
+                status_code=status.HTTP_401_UNAUTHORIZED,
             )
 
         return Response(
@@ -337,6 +423,8 @@ class AddressListView(GenericViewSet, ListModelMixin, CreateModelMixin):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Address.objects.none()
         return self.request.user.addresses.all()
 
 
@@ -344,6 +432,14 @@ class ForgetPasswordRequest(generics.GenericAPIView):
     serializer_class = EmailSerializer
     permission_classes = (permissions.AllowAny,)
 
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="ForgotPasswordResponse",
+                fields={"message": serializers.CharField()},
+            )
+        }
+    )
     def post(self, request: Request, *args, **kwargs) -> Response:
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -352,9 +448,10 @@ class ForgetPasswordRequest(generics.GenericAPIView):
         try:
             user = User.objects.get(email=email)
         except User.DoesNotExist:
-            return Response(
-                {"error": "User with this email does not exist."},
-                status=status.HTTP_404_NOT_FOUND,
+            return error_response(
+                "User with this email does not exist.",
+                code="not_found",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
 
         otp_code = get_email_totp(email).now()
@@ -382,6 +479,14 @@ class ResetPassword(generics.GenericAPIView):
     serializer_class = ResetPasswordSerializer
     permission_classes = (permissions.AllowAny,)
 
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="ResetPasswordResponse",
+                fields={"message": serializers.CharField()},
+            )
+        }
+    )
     def post(self, request: Request, *args, **kwargs) -> Response:
         # 1. GET the email, otp and new password from the request
         serializer = self.get_serializer(data=request.data)
@@ -393,8 +498,10 @@ class ResetPassword(generics.GenericAPIView):
         # 2. Verify the OTP using the get_email_totp function
         totp = get_email_totp(email)
         if not totp.verify(otp, valid_window=4):
-            return Response(
-                {"error": "Invalid or expired OTP."}, status=status.HTTP_400_BAD_REQUEST
+            return error_response(
+                "Invalid or expired OTP.",
+                code="invalid_otp",
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         # 3. If OTP is valid, update the user's password with the new password
@@ -403,9 +510,10 @@ class ResetPassword(generics.GenericAPIView):
             user.set_password(new_password)
             user.save()
         except User.DoesNotExist:
-            return Response(
-                {"error": "User with this email does not exist."},
-                status=status.HTTP_404_NOT_FOUND,
+            return error_response(
+                "User with this email does not exist.",
+                code="not_found",
+                status_code=status.HTTP_404_NOT_FOUND,
             )
 
         return Response(

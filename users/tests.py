@@ -37,6 +37,44 @@ class LoginViewTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(set(response.data), {"detail", "code", "errors"})
+        self.assertIsInstance(response.data["detail"], str)
+        self.assertEqual(response.data["errors"], {})
+
+    def test_registration_validation_errors_use_standard_error_envelope(self) -> None:
+        response = self.client.post(
+            "/api/auth/register/",
+            {"email": "invalid-email"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(set(response.data), {"detail", "code", "errors"})
+        self.assertEqual(response.data["code"], "validation_error")
+        self.assertIn("email", response.data["errors"])
+
+    def test_missing_refresh_token_uses_standard_error_envelope(self) -> None:
+        response = self.client.post(
+            "/api/auth/token/refresh/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(set(response.data), {"detail", "code", "errors"})
+        self.assertEqual(response.data["code"], "validation_error")
+        self.assertIn("refreshToken", response.data["errors"])
+
+    def test_oauth_business_error_uses_standard_error_envelope(self) -> None:
+        response = self.client.post(
+            "/api/auth/oauth/",
+            {"token": "unused", "provider": "github"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(set(response.data), {"detail", "code", "errors"})
+        self.assertEqual(response.data["code"], "unsupported_provider")
 
 
 @override_settings(

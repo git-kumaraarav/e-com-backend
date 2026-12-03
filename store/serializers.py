@@ -1,6 +1,8 @@
 from typing import Any
 
-from rest_framework import serializers
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import request, serializers
 
 from users.models import Address
 
@@ -10,6 +12,7 @@ from .models import (
     Order,
     OrderItem,
     Product,
+    ProductImage,
     Review,
     SizeVariant,
     WishList,
@@ -20,15 +23,19 @@ from .services.create_order import create_order
 class CartItemSerializer(serializers.ModelSerializer):
     item_details = serializers.SerializerMethodField(read_only=True)
 
+    @extend_schema_field(OpenApiTypes.OBJECT)
     def get_item_details(self, obj: CartItem) -> dict[str, object]:
+        first_image = obj.variant.product.images.first()
+        image_url = first_image.image.url if first_image else None
+        request = self.context.get("request")
         return {
             "id": obj.variant.id,
             "product_id": obj.variant.product.id,
             "name": obj.variant.product.name,
             "slug": obj.variant.product.slug,
-            "image": obj.variant.product.image.url
-            if obj.variant.product.image
-            else None,
+            "image": request.build_absolute_uri(image_url)
+            if request and image_url
+            else image_url,
             "size": obj.variant.size,
             "unit_price": obj.variant.price,
             "quantity": obj.quantity,
@@ -106,16 +113,34 @@ class ProductVariantSerializer(serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(
         view_name="product-detail", lookup_field="slug"
     )
+    image = serializers.SerializerMethodField()
+
+    def get_image(self, obj: Product) -> str | None:
+        first_image = obj.images.first()
+        if not first_image:
+            return None
+
+        url = first_image.image.url
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
 
     class Meta:
         model = Product
-        fields = ("id", "name", "slug", "url")
-        read_only_fields = ("id", "name", "slug", "url")
+        fields = ("id", "name", "slug", "url", "image")
+        read_only_fields = ("id", "name", "slug", "url", "image")
+
+
+class ProductImageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductImage
+        fields = ("id", "image")
+        read_only_fields = ("id",)
 
 
 class ProductSerializer(serializers.ModelSerializer):
     related_variants = ProductVariantSerializer(many=True, read_only=True)
     size_variants = SizeVariantSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True)
 
     related_variant_ids = serializers.PrimaryKeyRelatedField(
         queryset=Product.objects.all(),

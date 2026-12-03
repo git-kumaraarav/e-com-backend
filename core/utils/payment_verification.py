@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 
+from core.utils.api_responses import error_response
 from core.utils.razorpay_client import client
 from store.models import Order
 from store.serializers import OrderDetailSerializer, PaymentVerificationSerializer
@@ -20,16 +21,17 @@ def verify_payment(request):
     if order.is_paid:
         return Response(
             {
-                "detail": "Order is already verified and paid.",
+                "message": "Payment already verified.",
                 "order": OrderDetailSerializer(order).data,
             },
             status=status.HTTP_200_OK,
         )
 
     if not order.remote_order_id:
-        return Response(
-            {"error": "Order does not have an associated Razorpay order ID."},
-            status=status.HTTP_400_BAD_REQUEST,
+        return error_response(
+            "Order does not have an associated Razorpay order ID.",
+            code="payment_order_missing",
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     # 2. Verify the HMAC-SHA256 signature using your DB's razorpay_order_id
@@ -42,9 +44,10 @@ def verify_payment(request):
     try:
         client.utility.verify_payment_signature(params_dict)
     except razorpay.errors.SignatureVerificationError:
-        return Response(
-            {"error": "Payment signature verification failed."},
-            status=status.HTTP_400_BAD_REQUEST,
+        return error_response(
+            "Payment signature verification failed.",
+            code="invalid_payment_signature",
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     # 3. Signature is valid — mark order as paid and save payment details
@@ -57,7 +60,7 @@ def verify_payment(request):
 
     return Response(
         {
-            "status": "Payment verified successfully",
+            "message": "Payment verified successfully.",
             "order": OrderDetailSerializer(order).data,
         },
         status=status.HTTP_200_OK,

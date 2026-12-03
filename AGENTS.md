@@ -5,15 +5,17 @@
 - This is a Django 6.1 and Django REST Framework backend.
 - `core/` contains project settings and URL routing.
 - `users/` owns the custom user model and authentication endpoints.
-- `store/` owns catalog, cart, wishlist, order, banner, review, and Instagram-feed
+- `store/` owns catalog, cart, wishlist, order, review, and checkout functionality.
+- `extras/` owns carousel banners, event-sale banners, and Instagram-feed
   functionality.
 - API routes are defined in [`core/urls.py`](core/urls.py); preserve the existing
   `/api/` prefix and router naming when adding endpoints.
 - DRF routes use the existing `/api/` prefix. Add or change router registrations in
   `core/urls.py` and keep the existing basename and lookup-field conventions.
-- All successful and error JSON responses use `core.renderer.CoreRenderer`:
-  `{"status": true, "status_code": 200, "timestamp": null, "data": ...}` or
-  `{"status": false, "status_code": 400, "timestamp": null, "error": ...}`.
+- Standard DRF JSON responses are returned directly (no `CoreRenderer` wrapper).
+- OpenAPI 3 schema and interactive docs are generated automatically by
+  `drf-spectacular` at `/api/schema/`, `/api/schema/swagger-ui/`, and
+  `/api/schema/redoc/`.
 
 ## Development
 
@@ -38,9 +40,11 @@
 - Live-validate route changes with the Django development server and representative
   public and authenticated requests. Keep test credentials separate from source
   data and environment secrets.
-- For Postman collection work, use the Postman MCP tools from the start and keep the
-  local `postman/e-commerce-api.postman_collection.json` file synchronized with the
-  remote `E-Commerce API` collection in the `Aarav Kumar's Workspace`.
+- Validate the OpenAPI schema with zero warnings or errors after API changes:
+  `./.venv/bin/python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml`.
+- Keep `drf-spectacular` annotations (`@extend_schema`, `@extend_schema_field`,
+  and `swagger_fake_view` guards on user-scoped `get_queryset()` methods)
+  up to date when adding or modifying endpoints.
 
 ## Conventions
 

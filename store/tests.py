@@ -1,12 +1,17 @@
+from io import BytesIO
+import tempfile
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
+from PIL import Image
 from rest_framework.test import APITestCase
 
 from users.models import Address
 
-from .models import Cart, CartItem, Order, Product, SizeVariant, WishList
+from .models import Cart, CartItem, Order, Product, ProductImage, SizeVariant, WishList
 
 User = get_user_model()
 
@@ -42,6 +47,23 @@ class StoreApiTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['results'][0]['slug'], 'black-dress')
+
+    def test_product_image_upload_is_optimized_and_saved(self) -> None:
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1)).save(image_buffer, format='PNG')
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                product_image = ProductImage.objects.create(
+                    product=self.product,
+                    image=SimpleUploadedFile(
+                        'product.png',
+                        image_buffer.getvalue(),
+                        content_type='image/png',
+                    ),
+                )
+
+        self.assertTrue(product_image.image.name.endswith('.webp'))
 
     def test_customer_can_add_product_to_cart(self) -> None:
         self.authenticate()

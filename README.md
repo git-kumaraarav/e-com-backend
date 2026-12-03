@@ -31,7 +31,6 @@ Instagram feed.
 | `users/` | Custom user model, authentication, profile, and address endpoints |
 | `store/` | Catalog, cart, wishlist, orders, checkout, and store content |
 | `extras/` | Instagram feed model, API, and sync service |
-| `postman/` | Postman API collection |
 | `deploy/ubuntu.sh` | Ubuntu deployment setup for Gunicorn, Nginx, and Redis |
 
 ## Local development
@@ -109,8 +108,8 @@ envelope:
 ```
 
 The response `data` contains the endpoint-specific result; errors use `status:
-false` and an `error` field. For concrete request examples, import
-`postman/e-commerce-api.postman_collection.json` into Postman.
+false` and an `error` field. Concrete request examples are maintained in the
+E-Commerce API collection in Postman.
 
 ## Tests
 

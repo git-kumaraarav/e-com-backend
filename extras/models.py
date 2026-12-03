@@ -4,11 +4,15 @@ from django.db import models
 class InstagramPost(models.Model):
     insta_id = models.CharField(max_length=255, unique=True)
     caption = models.TextField(blank=True, null=True)
+    description = models.TextField(blank=True, null=True)
     media_type = models.CharField(max_length=50)
-    media_url = models.URLField(max_length=1000)
+    media_url = models.URLField(max_length=1000, blank=True, null=True)
+    video = models.FileField(upload_to="instagram_media/", blank=True, null=True)
     thumbnail_url = models.URLField(max_length=1000, blank=True, null=True)
     permalink = models.URLField(max_length=1000)
     timestamp = models.DateTimeField()
+    likes = models.PositiveBigIntegerField(default=0)
+    comments = models.PositiveBigIntegerField(default=0)
 
     def __str__(self) -> str:
         return f"Instagram post {self.insta_id}"
