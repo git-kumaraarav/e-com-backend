@@ -6,7 +6,7 @@ class InstagramPost(models.Model):
     caption = models.TextField(blank=True, null=True)
     description = models.TextField(blank=True, null=True)
     media_type = models.CharField(max_length=50)
-    media_url = models.URLField(max_length=1000, blank=True, null=True)
+    media_url = models.URLField(max_length=2048, blank=True, null=True)
     video = models.FileField(upload_to="instagram_media/", blank=True, null=True)
     thumbnail_url = models.URLField(max_length=1000, blank=True, null=True)
     permalink = models.URLField(max_length=1000)

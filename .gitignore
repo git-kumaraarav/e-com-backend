@@ -1,13 +1,10 @@
 **/__pycache__/*
 **/*.pyc
-**/migrations/*
-!store/migrations/0011_instagrampost.py
 **/*.pyo
 **/*.pyd
 **/*.pyc
 **/.venv/*
 
-db.sqlite3
 media/*
 .env 
 prompts.md
