@@ -236,17 +236,16 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSlidingSerializer",
 }
 
-
 OCI_BASE_OPTIONS = {
-    "access_key": ORACLE_CUSTOMER_ACCESS, 
+    "access_key": ORACLE_CUSTOMER_ACCESS,
     "secret_key": ORACLE_CUSTOMER_KEY,
-    "bucket_name": "mansion-india",
+    "bucket_name": "mansion-bucket",
     "region_name": "ap-hyderabad-1",
     "endpoint_url": "https://axjfvljfemtx.compat.objectstorage.ap-hyderabad-1.oraclecloud.com",
     "addressing_style": "path",
-    "custom_domain": "objectstorage.ap-hyderabad-1.oraclecloud.com/n/axjfvljfemtx/b/mansion-india/o",
+    "signature_version": "s3v4",
+    "custom_domain": "objectstorage.ap-hyderabad-1.oraclecloud.com/n/axjfvljfemtx/b/mansion-bucket/o",
     "querystring_auth": False,
-    "signature_version": "s3v4"
 }
 
 if not DEBUG:
