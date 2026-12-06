@@ -252,26 +252,25 @@ OCI_BASE_OPTIONS = {
     ),
 }
 
-if not DEBUG:
-    STORAGES = {
-        "default": {
-            "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                **OCI_BASE_OPTIONS,
-                "file_overwrite": False,  # Appends random suffix if filename exists
-            },
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **OCI_BASE_OPTIONS,
+            "file_overwrite": False,  # Appends random suffix if filename exists
         },
-        "overwrite": {
-            "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                **OCI_BASE_OPTIONS,
-                "file_overwrite": True,   # Replaces existing file at the exact path
-            },
+    },
+    "overwrite": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **OCI_BASE_OPTIONS,
+            "file_overwrite": True,   # Replaces existing file at the exact path
         },
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-        },
-    }
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
 
 CACHES = {
     "default": {
