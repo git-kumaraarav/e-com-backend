@@ -19,7 +19,7 @@ Instagram feed.
 
 - Python 3.12 or newer
 - Django 6.1 and Django REST Framework
-- SQLite for the default database
+- PostgreSQL for the default database
 - Redis for Django cache and Celery broker/backend
 - Celery for background tasks
 
@@ -43,21 +43,29 @@ python3 -m venv .venv
 ./.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root (or set `DJANGO_ENV_FILE` to another
-environment file). Django loads this file when settings are initialized. A
-minimal local configuration is:
+Create a local `.env` file in the project root. Django loads it when settings
+are initialized. Update its PostgreSQL password to match your local database,
+and keep real credentials out of source control. To load a different
+environment file, set `DJANGO_ENV_FILE` before starting Django. The main local
+settings are:
 
 ```dotenv
-DJANGO_SECRET_KEY=replace-with-a-local-development-key
+DJANGO_SECRET_KEY=django-insecure-local-development-only
 DJANGO_DEBUG=True
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+POSTGRES_DB=myproject_db
+POSTGRES_USER=myproject_user
+POSTGRES_PASSWORD=change-me
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
 REDIS_CACHE_URL=redis://127.0.0.1:6379/1
 CELERY_BROKER_URL=redis://127.0.0.1:6379/0
 CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/0
 ```
 
-The application defaults to SQLite at `db.sqlite3`. Redis is expected at
-`127.0.0.1:6379` unless the URLs above are changed. Apply migrations, run the
+Create the PostgreSQL database and user configured above, and ensure Redis is
+running at `127.0.0.1:6379` (or change the URLs). The settings also define a
+SQLite database alias, but PostgreSQL is the default. Apply migrations, run the
 system check, and start Django:
 
 ```bash
@@ -71,18 +79,25 @@ admin is at `http://127.0.0.1:8000/admin/`.
 
 ### Optional integrations
 
-Set credentials only for integrations enabled in your environment:
+Set credentials only for integrations enabled in your environment. The
+corresponding `.env` variable names are:
 
 | Variables | Used for |
 | --- | --- |
 | `GOOGLE_CLIENT_ID` | Google OAuth |
+| `GITHUB_CLIENT_ID` | GitHub OAuth |
+| `FACEBOOK_CLIENT_ID` | Facebook OAuth |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay payments |
-| `BREVO_API_KEY` | Brevo email integration |
-| `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_ACCOUNT_ID`, `INSTAGRAM_GRAPH_API_VERSION` | Instagram feed synchronization |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo email integration |
+| `INSTAGRAM_SECRET`, `INSTAGRAM_ID`, `INSTAGRAM_GRAPH_API_VERSION` | Instagram feed synchronization |
+| `ORACLE_CUSTOMER_KEY`, `ORACLE_CUSTOMER_ACCESS` | Oracle object storage when `DJANGO_DEBUG=False` |
 
-The Instagram Graph API version defaults to `v27.0`. Sync up to 12 items with
-`./.venv/bin/python manage.py sync_instagram_posts`; pass `--limit N` to change
-the limit. Do not commit `.env` files, API keys, or production secrets.
+`INSTAGRAM_GRAPH_API_VERSION` defaults to `v27.0`. `DJANGO_STATIC_ROOT` and
+`DJANGO_MEDIA_ROOT` can optionally override the static and media directories;
+`DJANGO_ENV_FILE` selects an alternate environment file. Sync up to 12 Instagram
+items with `./.venv/bin/python manage.py sync_instagram_posts`; pass `--limit N`
+to change the limit. Do not commit `.env` files, API keys, or production
+secrets.
 
 ## API overview
 
