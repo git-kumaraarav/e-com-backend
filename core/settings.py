@@ -47,8 +47,8 @@ BREVO_SENDER_EMAIL=os.environ.get("BREVO_SENDER_EMAIL", "")
 BREVO_SENDER_NAME=os.environ.get("BREVO_SENDER_NAME", "")
 GITHUB_CLIENT_ID=os.environ.get("GITHUB_CLIENT_ID", "")
 FACEBOOK_CLIENT_ID=os.environ.get("FACEBOOK_CLIENT_ID", "")
-ORACLE_CUSTOMER_KEY=os.environ.get("ORACLE_CUSTOMER_SECRET_KEY", "")
-ORACLE_CUSTOMER_ACCESS=os.environ.get("ORACLE_CUSTOMER_ACCESS_KEY", "")
+ORACLE_CUSTOMER_SECRET_KEY=os.environ.get("ORACLE_CUSTOMER_SECRET_KEY", "")
+ORACLE_CUSTOMER_ACCESS_KEY=os.environ.get("ORACLE_CUSTOMER_ACCESS_KEY", "")
 INSTAGRAM_GRAPH_API_VERSION = os.environ.get(
     "INSTAGRAM_GRAPH_API_VERSION", "v27.0"
 )
@@ -237,8 +237,8 @@ SIMPLE_JWT = {
 }
 
 OCI_BASE_OPTIONS = {
-    "access_key": ORACLE_CUSTOMER_ACCESS,
-    "secret_key": ORACLE_CUSTOMER_KEY,
+    "access_key": ORACLE_CUSTOMER_ACCESS_KEY,
+    "secret_key": ORACLE_CUSTOMER_SECRET_KEY,
     "bucket_name": "mansion-bucket",
     "region_name": "ap-hyderabad-1",
     "endpoint_url": "https://axjfvljfemtx.compat.objectstorage.ap-hyderabad-1.oraclecloud.com",
