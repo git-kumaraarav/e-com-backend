@@ -246,6 +246,10 @@ OCI_BASE_OPTIONS = {
     "signature_version": "s3v4",
     "custom_domain": "objectstorage.ap-hyderabad-1.oraclecloud.com/n/axjfvljfemtx/b/mansion-bucket/o",
     "querystring_auth": False,
+    "client_config": Config(
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
+    ),
 }
 
 if not DEBUG:

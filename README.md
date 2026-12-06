@@ -90,7 +90,7 @@ corresponding `.env` variable names are:
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay payments |
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo email integration |
 | `INSTAGRAM_SECRET`, `INSTAGRAM_ID`, `INSTAGRAM_GRAPH_API_VERSION` | Instagram feed synchronization |
-| `ORACLE_CUSTOMER_KEY`, `ORACLE_CUSTOMER_ACCESS` | Oracle object storage when `DJANGO_DEBUG=False` |
+| `ORACLE_CUSTOMER_ACCESS_KEY`, `ORACLE_CUSTOMER_SECRET_KEY` | Oracle object storage when `DJANGO_DEBUG=False` |
 
 `INSTAGRAM_GRAPH_API_VERSION` defaults to `v27.0`. `DJANGO_STATIC_ROOT` and
 `DJANGO_MEDIA_ROOT` can optionally override the static and media directories;
@@ -98,6 +98,19 @@ corresponding `.env` variable names are:
 items with `./.venv/bin/python manage.py sync_instagram_posts`; pass `--limit N`
 to change the limit. Do not commit `.env` files, API keys, or production
 secrets.
+
+Oracle object storage is enabled only when `DJANGO_DEBUG=False`; with debug
+enabled, Django uses local file storage. To verify which backend the current
+environment selected, run:
+
+```bash
+./.venv/bin/python manage.py shell -c "from django.conf import settings; from django.core.files.storage import default_storage; print('DEBUG:', settings.DEBUG); print('Storage backend:', default_storage.__class__.__module__ + '.' + default_storage.__class__.__name__)"
+```
+
+For Oracle storage, the backend should be
+`storages.backends.s3.S3Storage` and `DEBUG` should be `False`. This check
+identifies the selected backend; it does not verify that the Oracle credentials
+are valid or that the bucket permits uploads.
 
 ## API overview
 
