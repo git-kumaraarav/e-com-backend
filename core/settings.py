@@ -28,7 +28,7 @@ load_dotenv(os.environ.get("DJANGO_ENV_FILE", BASE_DIR / ".env"))
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "insecure-development-only")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True")
+DEBUG = bool(os.environ.get("DJANGO_DEBUG", "True").strip().lower() in ("True", "true", "1")) 
 
 ALLOWED_HOSTS = [
     host.strip()
