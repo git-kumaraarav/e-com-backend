@@ -246,6 +246,7 @@ OCI_BASE_OPTIONS = {
     "addressing_style": "path",
     "custom_domain": "objectstorage.ap-hyderabad-1.oraclecloud.com/n/axjfvljfemtx/b/mansion-india/o",
     "querystring_auth": False,
+    "signature_version": "s3v4"
 }
 
 if not DEBUG:

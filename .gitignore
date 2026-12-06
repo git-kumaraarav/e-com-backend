@@ -10,3 +10,4 @@ media/*
 prompts.md
 .env/
 .env.production
+staticfiles/
