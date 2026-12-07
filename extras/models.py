@@ -22,7 +22,7 @@ class InstagramPost(models.Model):
 
     def save(self, *args, **kwargs):
         if self.postimage:
-            self.postimage = optimize_product_image(self.postimage, quality=50)
+            self.postimage = optimize_product_image(self.postimage, max_size=(400, 400), quality=50)
         super().save(*args, **kwargs)
 
 
