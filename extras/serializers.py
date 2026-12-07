@@ -14,7 +14,8 @@ class InstagramPostSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = InstagramPost
-        fields = "__all__"
+        fields = ("id", "likes", "comments", "caption", "media_type", "permalink", "timestamp", "saved_video")
+
 
 
 
