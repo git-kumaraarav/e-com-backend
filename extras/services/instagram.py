@@ -1,4 +1,3 @@
-from io import BytesIO
 import re
 import tempfile
 from typing import BinaryIO
@@ -8,6 +7,7 @@ import requests
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files import File
+from django.core.files.base import ContentFile
 from django.utils.dateparse import parse_datetime
 
 from extras.models import InstagramPost
@@ -120,16 +120,16 @@ def _save_media_item(item: dict) -> bool:
 
     existing_post = InstagramPost.objects.filter(insta_id=item["id"]).first()
     video_file = None
-    post_image = None 
+    post_image = None
+    filename = re.sub(r"[^A-Za-z0-9_-]", "_", item["id"])
     if (
         item["media_type"] == "VIDEO"
         and item.get("media_url")
         and (existing_post is None or not existing_post.video)
     ):
         video_file = _download_video(item["media_url"])
-    else: 
-        post_image = _download_cover_image(item.get("media_url"))
-
+    else:
+        post_image = _download_cover_image(media_url, filename)
 
     try:
         post, _ = InstagramPost.objects.update_or_create(
@@ -148,8 +148,7 @@ def _save_media_item(item: dict) -> bool:
         )
 
         if video_file is not None:
-            filename = f"{re.sub(r'[^A-Za-z0-9_-]', '_', item['id'])}.mp4"
-            post.video.save(filename, File(video_file), save=True)
+            post.video.save(f"{filename}.mp4", File(video_file), save=True)
     finally:
         if video_file is not None:
             video_file.close()
@@ -166,7 +165,7 @@ def _prune_old_posts() -> None:
             post.video.delete(save=False)
         post.delete()
 
-def _download_cover_image(media_url: str) -> BinaryIO:
+def _download_cover_image(media_url: str, filename: str) -> ContentFile:
     if urlsplit(media_url).scheme != "https":
         raise InstagramAPIError("Instagram returned an invalid media URL.")
 
@@ -174,7 +173,7 @@ def _download_cover_image(media_url: str) -> BinaryIO:
     try:
         response = requests.get(media_url, stream=True, timeout=15)
         response.raise_for_status()
-        return BytesIO(response.content)
+        return ContentFile(response.content, name=f"{filename}.jpg")
     except requests.RequestException as exc:
         raise InstagramAPIError("Instagram media download failed.") from exc
     finally:

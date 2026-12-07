@@ -1,3 +1,4 @@
+from io import BytesIO
 import tempfile
 from unittest.mock import Mock, patch
 
@@ -6,6 +7,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 from rest_framework.test import APITestCase
 
 from extras.services.instagram import fetch_instagram_posts
@@ -58,6 +60,42 @@ class InstagramFeedSyncApiTests(APITestCase):
 
 
 class InstagramSyncTests(TestCase):
+    @override_settings(
+        INSTAGRAM_SECRET="test-token",
+        INSTAGRAM_ID="17841400000000000",
+        INSTAGRAM_GRAPH_API_VERSION="v27.0",
+    )
+    @patch("extras.services.instagram.requests.get")
+    def test_sync_saves_downloaded_image(self, mock_get: Mock) -> None:
+        image_buffer = BytesIO()
+        Image.new("RGB", (2, 2), color="red").save(image_buffer, format="JPEG")
+
+        api_response = Mock()
+        api_response.json.return_value = {
+            "data": [
+                {
+                    "id": "post-1",
+                    "media_type": "IMAGE",
+                    "media_url": "https://example.com/image.jpg",
+                    "like_count": 0,
+                    "comments_count": 0,
+                    "permalink": "https://instagram.com/p/post-1/",
+                    "timestamp": "2026-01-01T12:00:00+0000",
+                }
+            ]
+        }
+        image_response = Mock()
+        image_response.content = image_buffer.getvalue()
+        mock_get.side_effect = [api_response, image_response]
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                saved, _ = fetch_instagram_posts()
+                post = InstagramPost.objects.get(insta_id="post-1")
+
+                self.assertEqual(saved, 1)
+                self.assertTrue(post.postimage.name.endswith(".webp"))
+
     @override_settings(
         INSTAGRAM_SECRET="test-token",
         INSTAGRAM_ID="17841400000000000",
