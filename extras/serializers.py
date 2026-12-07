@@ -4,7 +4,7 @@ from .models import CarouselBanner, EventSaleBanner, InstagramPost
 
 
 class InstagramPostSerializer(serializers.ModelSerializer):
-    saved_video = serializers.SerializerMethodField()
+    saved_video = serializers.SerializerMethodField(read_only=True)
 
     def get_saved_video(self, obj: InstagramPost) -> str | None:
         if obj.video:

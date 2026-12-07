@@ -61,8 +61,8 @@ class InstagramFeedSyncView(APIView):
         )
 
 
-class InstagramFeedViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = (permissions.AllowAny,)
+class InstagramFeedViewSet(viewsets.ModelViewSet):
+    permission_classes = (IsAdminOrReadOnly,)
     serializer_class = InstagramPostSerializer
 
     def get_queryset(self) -> QuerySet[InstagramPost]:  # type: ignore
