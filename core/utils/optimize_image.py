@@ -5,7 +5,7 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
 
-def optimize_product_image(uploaded_file, max_size=(1600, 1600), quality=82):
+def optimize_product_image(uploaded_file, max_size=(1600, 1600), quality=70):
     img = Image.open(uploaded_file)
     img = ImageOps.exif_transpose(img)
 

@@ -10,6 +10,7 @@ class InstagramPost(models.Model):
     media_type = models.CharField(max_length=50)
     media_url = models.URLField(max_length=2048, blank=True, null=True)
     video = models.FileField(upload_to="instagram_media/", blank=True, null=True)
+    postimage = models.ImageField(upload_to="instagram_media/", blank=True, null=True)
     thumbnail_url = models.URLField(max_length=1000, blank=True, null=True)
     permalink = models.URLField(max_length=1000)
     timestamp = models.DateTimeField()
@@ -18,6 +19,12 @@ class InstagramPost(models.Model):
 
     def __str__(self) -> str:
         return f"Instagram post {self.insta_id}"
+
+    def save(self, *args, **kwargs):
+        if self.postimage:
+            self.postimage = optimize_product_image(self.postimage, quality=50)
+        super().save(*args, **kwargs)
+
 
 
 class EventSaleBanner(models.Model):

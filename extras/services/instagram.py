@@ -1,3 +1,4 @@
+from io import BytesIO
 import re
 import tempfile
 from typing import BinaryIO
@@ -119,12 +120,16 @@ def _save_media_item(item: dict) -> bool:
 
     existing_post = InstagramPost.objects.filter(insta_id=item["id"]).first()
     video_file = None
+    post_image = None 
     if (
         item["media_type"] == "VIDEO"
         and item.get("media_url")
         and (existing_post is None or not existing_post.video)
     ):
         video_file = _download_video(item["media_url"])
+    else: 
+        post_image = _download_cover_image(item.get("media_url"))
+
 
     try:
         post, _ = InstagramPost.objects.update_or_create(
@@ -135,6 +140,7 @@ def _save_media_item(item: dict) -> bool:
                 "caption": item.get("caption"),
                 "media_type": item["media_type"],
                 "media_url": media_url,
+                "postimage": post_image,
                 "thumbnail_url": item.get("thumbnail_url"),
                 "permalink": item["permalink"],
                 "timestamp": timestamp,
@@ -160,6 +166,20 @@ def _prune_old_posts() -> None:
             post.video.delete(save=False)
         post.delete()
 
+def _download_cover_image(media_url: str) -> BinaryIO:
+    if urlsplit(media_url).scheme != "https":
+        raise InstagramAPIError("Instagram returned an invalid media URL.")
+
+    response = None
+    try:
+        response = requests.get(media_url, stream=True, timeout=15)
+        response.raise_for_status()
+        return BytesIO(response.content)
+    except requests.RequestException as exc:
+        raise InstagramAPIError("Instagram media download failed.") from exc
+    finally:
+        if response is not None:
+            response.close()
 
 def fetch_instagram_posts(limit: int = MAX_CACHED_POSTS) -> tuple[int, list]:
     if limit < 1:
