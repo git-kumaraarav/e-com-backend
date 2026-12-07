@@ -122,29 +122,32 @@ def _save_media_item(item: dict) -> bool:
     video_file = None
     post_image = None
     filename = re.sub(r"[^A-Za-z0-9_-]", "_", item["id"])
-    if (
-        item["media_type"] == "VIDEO"
-        and item.get("media_url")
-        and (existing_post is None or not existing_post.video)
-    ):
-        video_file = _download_video(item["media_url"])
+    has_video_url = item["media_type"] == "VIDEO" and item.get("media_url")
+
+    if has_video_url:
+        if existing_post is None or not existing_post.video:
+            video_file = _download_video(item["media_url"])
+            post_image = _download_cover_image(item["thumbnail_url"], filename)
     else:
         post_image = _download_cover_image(media_url, filename)
 
     try:
+        defaults = {
+            "likes": item.get("like_count"),
+            "comments": item.get("comments_count"),
+            "caption": item.get("caption"),
+            "media_type": item["media_type"],
+            "media_url": media_url,
+            "thumbnail_url": item.get("thumbnail_url"),
+            "permalink": item["permalink"],
+            "timestamp": timestamp,
+        }
+        if post_image is not None:
+            defaults["postimage"] = post_image
+
         post, _ = InstagramPost.objects.update_or_create(
             insta_id=item["id"],
-            defaults={
-                "likes": item.get("like_count"),
-                "comments": item.get("comments_count"),
-                "caption": item.get("caption"),
-                "media_type": item["media_type"],
-                "media_url": media_url,
-                "postimage": post_image,
-                "thumbnail_url": item.get("thumbnail_url"),
-                "permalink": item["permalink"],
-                "timestamp": timestamp,
-            },
+            defaults=defaults,
         )
 
         if video_file is not None:

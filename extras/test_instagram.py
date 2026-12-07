@@ -183,6 +183,8 @@ class InstagramSyncTests(TestCase):
                     "media_type": "VIDEO",
                     "media_url": "https://example.com/video.mp4",
                     "thumbnail_url": "https://example.com/video.jpg",
+                    "like_count": 0,
+                    "comments_count": 0,
                     "permalink": "https://instagram.com/p/video-1/",
                     "timestamp": "2026-01-01T12:00:00+0000",
                 }
@@ -190,10 +192,13 @@ class InstagramSyncTests(TestCase):
         }
         video_response = Mock()
         video_response.iter_content.return_value = [b"cached video"]
-        mock_get.side_effect = [api_response, video_response]
+        mock_get.side_effect = [api_response, video_response, api_response]
 
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
+                saved, _ = fetch_instagram_posts()
+                self.assertEqual(saved, 1)
+
                 saved, _ = fetch_instagram_posts()
                 post = InstagramPost.objects.get(insta_id="video-1")
 
@@ -202,7 +207,7 @@ class InstagramSyncTests(TestCase):
                 with post.video.open("rb") as cached_video:
                     self.assertEqual(cached_video.read(), b"cached video")
 
-        self.assertEqual(mock_get.call_count, 2)
+        self.assertEqual(mock_get.call_count, 3)
         self.assertEqual(
             mock_get.call_args_list[1].args,
             ("https://example.com/video.mp4",),
