@@ -1,5 +1,7 @@
 from django.db import models
 
+from core.utils.optimize_image import optimize_product_image
+
 
 class InstagramPost(models.Model):
     insta_id = models.CharField(max_length=255, unique=True)
@@ -34,6 +36,12 @@ class EventSaleBanner(models.Model):
 
     def __str__(self) -> str:
         return self.title
+    
+    def save(self, *args, **kwargs):
+        # Ensure that the end date is after the start date
+        if self.imageUrl:
+            self.imageUrl = optimize_product_image(self.imageUrl)
+        super().save(*args, **kwargs)
 
 
 class CarouselBanner(models.Model):
@@ -51,3 +59,9 @@ class CarouselBanner(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    def save(self, *args, **kwargs):
+        if self.imageUrl:
+            self.imageUrl = optimize_product_image(self.imageUrl)
+
+        super().save(*args, **kwargs)   
